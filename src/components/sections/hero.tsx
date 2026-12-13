@@ -3,17 +3,24 @@
 import { profile } from "@/data/profile";
 import { AsciiFlow } from "@/components/ascii-flow";
 
+const profileLinks = [
+  { name: "GitHub", href: profile.links.github },
+  { name: "LinkedIn", href: profile.links.linkedin },
+];
+
+const buttonClass =
+  "focus-ring inline-flex min-h-12 items-center justify-center gap-1.5 rounded-lg px-3 text-center text-sm font-medium transition-colors sm:px-5";
+const outlineButton = `${buttonClass} border border-border-strong text-ink hover:bg-surface-2`;
+
 export function Hero() {
   return (
     <section
       id="home"
-      className="relative flex min-h-dvh scroll-mt-0 flex-col justify-center pb-32 pt-24"
+      className="relative flex min-h-dvh flex-col justify-center gap-5 py-8 sm:gap-8 lg:gap-0 lg:py-16 [@media(max-height:28rem)]:gap-3 [@media(max-height:28rem)]:py-4"
     >
-      {/* Decorative field, right half. Hidden below lg, where the column would
-          be too narrow to read and the copy needs the full width. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute right-0 top-1/2 hidden h-[min(72vh,660px)] w-[46%] -translate-y-1/2 select-none lg:block xl:w-[44%]"
+        className="pointer-events-none relative order-last mx-auto h-[min(29svh,19rem)] w-full max-w-xl select-none lg:absolute lg:right-0 lg:top-1/2 lg:mx-0 lg:h-[min(72vh,660px)] lg:w-[46%] lg:max-w-none lg:-translate-y-1/2 xl:w-[44%]"
       >
         <div className="absolute inset-0 [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_20%,black_82%,transparent),linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]">
           <AsciiFlow />
@@ -38,13 +45,13 @@ export function Hero() {
         </p>
 
         <div
-          className="reveal mt-8 flex flex-wrap items-center gap-3"
+          className="reveal mt-8 grid grid-cols-2 gap-2.5 min-[520px]:flex min-[520px]:flex-wrap"
           style={{ ["--i" as string]: 2 }}
         >
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event("open-email-modal"))}
-            className="focus-ring inline-flex h-12 items-center rounded-lg bg-accent px-5 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-strong"
+            className={`${buttonClass} bg-accent text-accent-ink hover:bg-accent-strong`}
           >
             Email me
           </button>
@@ -52,10 +59,22 @@ export function Hero() {
             href={profile.links.cal}
             target="_blank"
             rel="noopener noreferrer"
-            className="focus-ring inline-flex h-12 items-center rounded-lg border border-border-strong px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
+            className={outlineButton}
           >
             Book a call
           </a>
+          {profileLinks.map(({ name, href }) => (
+            <a
+              key={name}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={outlineButton}
+            >
+              {name}
+              <span aria-hidden="true" className="text-xs">↗</span>
+            </a>
+          ))}
         </div>
       </div>
     </section>

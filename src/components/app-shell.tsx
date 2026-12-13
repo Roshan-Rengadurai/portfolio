@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
-import { BottomNav } from "@/components/bottom-nav";
 import { EmailModal } from "@/components/email-modal";
 import { ConsoleOverlay } from "@/components/console-overlay";
-
-/** Section ids, in page order — the scroll-spy nav reads this list. */
-export const SECTIONS = ["home", "education", "projects"] as const;
-export type SectionId = (typeof SECTIONS)[number];
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -14,7 +9,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="flex-1">{children}</main>
       </div>
 
-      <BottomNav />
       <EmailModal />
       <ConsoleOverlay />
     </>

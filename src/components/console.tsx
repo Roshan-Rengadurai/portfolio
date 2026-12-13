@@ -259,7 +259,6 @@ export function Console() {
           ["cores", String(nav.hardwareConcurrency ?? "?")],
           ["screen", `${window.innerWidth}x${window.innerHeight}`],
           ["theme", resolvedTheme ?? "unknown"],
-          ["projects", String(projects.length)],
           ["uptime", formatUptime(performance.now() / 1000)],
         ];
         print(

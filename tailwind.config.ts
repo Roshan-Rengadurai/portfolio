@@ -32,7 +32,6 @@ const config = {
       },
       zIndex: {
         content: "10",
-        nav: "50",
         modal: "100",
       },
     },

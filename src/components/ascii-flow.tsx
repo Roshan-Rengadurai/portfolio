@@ -20,8 +20,9 @@ const CELL_W = 8.5;
 const CELL_H = 14;
 /** Grid cell -> field-space units. Lower = larger, softer structures. */
 const SCALE = 0.42;
+const POINTER_RADIUS = 165;
 
-export function AsciiFlow({ className }: { className?: string }) {
+export function AsciiFlow() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -30,20 +31,22 @@ export function AsciiFlow({ className }: { className?: string }) {
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     let cols = 0;
     let rows = 0;
     let width = 0;
     let height = 0;
     let dpr = 1;
+    let glyphWidth = CELL_W;
+    const pointer = { x: 0, y: 0, targetX: 0, targetY: 0, active: false, strength: 0 };
     // Grid centre in field units. Derived from the grid in `layout` so the
     // radial term stays concentric with the elliptical falloff at any size;
     // hard-coding it puts the rings off-centre and the mass reads lopsided.
     let fcx = 0;
     let fcy = 0;
 
-    // Three colour buckets: dim body, mid, hot core.
+    // Three colour buckets: dim body, mid, bright core.
     let colors = ["#7c6f64", "#fabd2f", "#fe8019"];
     const readColors = () => {
       const css = getComputedStyle(document.documentElement);
@@ -85,6 +88,27 @@ export function AsciiFlow({ className }: { className?: string }) {
           .trim() || "ui-monospace";
       ctx.font = `${CELL_H - 2}px ${family}, ui-monospace, monospace`;
       ctx.textBaseline = "top";
+      glyphWidth = ctx.measureText("M").width || CELL_W;
+    };
+
+    const clearPointer = () => {
+      pointer.active = false;
+    };
+
+    const movePointer = (event: PointerEvent) => {
+      if (motion.matches || (event.pointerType === "touch" && !event.buttons)) return;
+      const rect = canvas.getBoundingClientRect();
+      pointer.targetX = ((event.clientX - rect.left) / glyphWidth) * SCALE;
+      pointer.targetY = ((event.clientY - rect.top) / CELL_H) * SCALE;
+      if (pointer.strength < 0.01) {
+        pointer.x = pointer.targetX;
+        pointer.y = pointer.targetY;
+      }
+      pointer.active = true;
+    };
+
+    const endTouch = (event: PointerEvent) => {
+      if (event.pointerType === "touch") clearPointer();
     };
 
     /**
@@ -107,6 +131,7 @@ export function AsciiFlow({ className }: { className?: string }) {
     const draw = (t: number) => {
       ctx.clearRect(0, 0, width, height);
       const last = RAMP.length - 1;
+      const hasPointer = pointer.strength >= 0.01;
 
       for (let r = 0; r < rows; r++) {
         for (let b = 0; b < colors.length; b++) rowChars[b].fill(" ");
@@ -117,8 +142,29 @@ export function AsciiFlow({ className }: { className?: string }) {
         const fy = ny * ny;
 
         for (let c = 0; c < cols; c++) {
-          const x = c * SCALE;
-          const y = r * SCALE;
+          let x = c * SCALE;
+          let y = r * SCALE;
+          let density = 0;
+
+          if (hasPointer) {
+            const dx = x - pointer.x;
+            const dy = y - pointer.y;
+            const px = (dx * glyphWidth) / (SCALE * POINTER_RADIUS);
+            const py = (dy * CELL_H) / (SCALE * POINTER_RADIUS);
+            const distanceSquared = px * px + py * py;
+
+            if (distanceSquared < 1) {
+              const falloff = 1 - distanceSquared;
+              const influence = falloff * falloff * pointer.strength;
+
+              const angle = 2.7 * influence;
+              const cos = Math.cos(angle);
+              const sin = Math.sin(angle);
+              x = pointer.x + dx * cos - dy * sin;
+              y = pointer.y + dx * sin + dy * cos;
+              density = -0.22 * influence;
+            }
+          }
 
           const w = field(x, y, t);
           // Warp the sample point by the field itself, with a slow upward
@@ -129,7 +175,7 @@ export function AsciiFlow({ className }: { className?: string }) {
           const falloff = 1 - Math.min(1, (nx * nx * 0.78 + fy * 0.92) * 0.9);
           if (falloff <= 0) continue;
 
-          v = (v + 1) * 0.5;
+          v = Math.max(0, Math.min(1, (v + 1) * 0.5 + density));
           v = v * v * (3 - 2 * v); // smoothstep: pushes mids apart
           v *= falloff;
           if (v <= 0.08) continue;
@@ -157,26 +203,44 @@ export function AsciiFlow({ className }: { className?: string }) {
 
     let raf = 0;
     let onScreen = true;
+    let lastFrame = 0;
     const start0 = performance.now();
 
-    const loop = () => {
+    const loop = (now: number) => {
+      const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 1 / 60;
+      lastFrame = now;
+      const follow = 1 - Math.exp(-dt * 22);
+      const fade = 1 - Math.exp(-dt * (pointer.active ? 18 : 5));
+      pointer.x += (pointer.targetX - pointer.x) * follow;
+      pointer.y += (pointer.targetY - pointer.y) * follow;
+      pointer.strength += (Number(pointer.active) - pointer.strength) * fade;
       draw((performance.now() - start0) / 1000);
       raf = requestAnimationFrame(loop);
     };
     const start = () => {
-      if (!raf && !reduced) raf = requestAnimationFrame(loop);
+      if (!raf && !motion.matches) raf = requestAnimationFrame(loop);
     };
     const stop = () => {
       cancelAnimationFrame(raf);
       raf = 0;
+      lastFrame = 0;
+      clearPointer();
+      pointer.strength = 0;
     };
     const sync = () => {
       if (onScreen && document.visibilityState === "visible") start();
       else stop();
     };
 
-    if (reduced) draw(0);
-    else start();
+    const updateMotion = () => {
+      if (motion.matches) {
+        stop();
+        draw(0);
+      } else {
+        sync();
+      }
+    };
+    updateMotion();
 
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -189,13 +253,13 @@ export function AsciiFlow({ className }: { className?: string }) {
 
     const ro = new ResizeObserver(() => {
       layout();
-      if (reduced) draw(0);
+      if (motion.matches) draw(0);
     });
     ro.observe(canvas);
 
     const themeObserver = new MutationObserver(() => {
       readColors();
-      if (reduced) draw(0);
+      if (motion.matches) draw(0);
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -203,6 +267,12 @@ export function AsciiFlow({ className }: { className?: string }) {
     });
 
     document.addEventListener("visibilitychange", sync);
+    motion.addEventListener("change", updateMotion);
+    canvas.addEventListener("pointerdown", movePointer);
+    canvas.addEventListener("pointermove", movePointer);
+    canvas.addEventListener("pointerleave", clearPointer);
+    canvas.addEventListener("pointercancel", clearPointer);
+    canvas.addEventListener("pointerup", endTouch);
 
     return () => {
       stop();
@@ -210,6 +280,12 @@ export function AsciiFlow({ className }: { className?: string }) {
       ro.disconnect();
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", sync);
+      motion.removeEventListener("change", updateMotion);
+      canvas.removeEventListener("pointerdown", movePointer);
+      canvas.removeEventListener("pointermove", movePointer);
+      canvas.removeEventListener("pointerleave", clearPointer);
+      canvas.removeEventListener("pointercancel", clearPointer);
+      canvas.removeEventListener("pointerup", endTouch);
     };
   }, []);
 
@@ -217,8 +293,7 @@ export function AsciiFlow({ className }: { className?: string }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className={className}
-      style={{ display: "block", width: "100%", height: "100%" }}
+      className="pointer-events-auto block h-full w-full touch-pan-y"
     />
   );
 }

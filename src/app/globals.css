@@ -24,8 +24,6 @@
     --p3: #af3a03;
     --p4: #076678;
     --p5: #8f3f71;
-    /* glass chrome: recessed panels, always a step *below* --bg */
-    --glass: #e9dcb2;
   }
 
   .dark {
@@ -49,8 +47,6 @@
     --p3: #fe8019;
     --p4: #8ec07c;
     --p5: #83a598;
-    /* glass chrome: recessed panels, always a step *below* --bg */
-    --glass: #0d0f10;
   }
 
   :root {
@@ -64,13 +60,15 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+    scrollbar-width: none;
     scroll-behavior: smooth;
     /* NOTE: no scroll-padding here. Sections carry their own `scroll-mt-*`,
        and setting both stacks the two offsets, dropping anchored sections far
        below the viewport top. */
-    /* NOTE: no overflow-x here or on <body>. Root-element overflow propagates
-       to the viewport, so either value breaks programmatic scrolling and the
-       scroll-spy. */
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
   }
 
   body {
@@ -129,18 +127,6 @@
     border-radius: 4px;
   }
 
-  /**
-   * The dock's surface. Built on --glass, which sits a step below --bg in both
-   * themes, so the dock reads as a recess rather than a card floating on top.
-   * Blurred so page content passing beneath it stays legible.
-   */
-  .glass {
-    background-color: color-mix(in oklab, var(--glass) 90%, transparent);
-    -webkit-backdrop-filter: blur(16px) saturate(1.15);
-    backdrop-filter: blur(16px) saturate(1.15);
-    border: 1px solid var(--border-strong);
-    box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.45);
-  }
 }
 
 @layer utilities {
